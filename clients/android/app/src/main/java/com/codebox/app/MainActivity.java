@@ -8,15 +8,24 @@ import android.util.Log;
 import android.view.KeyEvent;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import androidx.webkit.WebViewAssetLoader;
 
 public class MainActivity extends Activity {
     private static final String TAG = "CodeBox";
-    private static final String HOME = "file:///android_asset/www/index.html";
+    /** 内嵌资源走 https 虚拟源：file:// 下 ES module 会被 WebView 拦截 */
+    private static final String LOCAL_HOME = "https://appassets.androidplatform.net/assets/www/index.html";
+    /** 内嵌资源不可用时回退到在线版 */
+    private static final String REMOTE_HOME = "http://103.149.93.202:8003/";
 
     private WebView webView;
+    private WebViewAssetLoader assetLoader;
+    private boolean fellBack = false;
 
     @SuppressLint("SetJavaScriptEnabled")
     @Override
@@ -25,6 +34,10 @@ public class MainActivity extends Activity {
 
         webView = new WebView(this);
         setContentView(webView);
+
+        assetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
 
         WebSettings settings = webView.getSettings();
         settings.setJavaScriptEnabled(true);
@@ -38,9 +51,27 @@ public class MainActivity extends Activity {
 
         webView.setWebViewClient(new WebViewClient() {
             @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+                // 主页面加载失败（旧版 WebView / 资源缺失）时回退到在线版
+                if (!fellBack && request.isForMainFrame()) {
+                    fellBack = true;
+                    Log.w(TAG, "内嵌页面加载失败，回退在线版: " + error.getDescription());
+                    view.loadUrl(REMOTE_HOME);
+                }
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, String url) {
-                // 外部链接交给系统浏览器，内部页面留在 App 里
-                if (url != null && url.startsWith("file:///android_asset/")) return false;
+                if (url != null && (url.startsWith("https://appassets.androidplatform.net/")
+                        || url.startsWith("http://103.149.93.202:8003/")
+                        || url.startsWith("file:///android_asset/"))) {
+                    return false;
+                }
                 try {
                     android.content.Intent intent = new android.content.Intent(
                             android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url));
@@ -60,7 +91,7 @@ public class MainActivity extends Activity {
         });
 
         if (savedInstanceState == null) {
-            webView.loadUrl(HOME);
+            webView.loadUrl(LOCAL_HOME);
         }
     }
 

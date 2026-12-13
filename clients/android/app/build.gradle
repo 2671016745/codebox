@@ -31,3 +31,8 @@ android {
         resources.excludes += ['META-INF/**', 'DEPENDENCIES']
     }
 }
+
+dependencies {
+    // WebViewAssetLoader：让内嵌网页走 https 虚拟源，file:// 下 ES module 会被拦截
+    implementation 'androidx.webkit:webkit:1.12.1'
+}
