@@ -1,4 +1,12 @@
 node_modules/
 dist/
+dist-artifacts/
 *.log
 .DS_Store
+clients/desktop/www/
+clients/desktop/release/
+clients/desktop/build/
+clients/android/app/src/main/assets/www/
+clients/android/app/build/
+clients/android/build/
+clients/android/.gradle/

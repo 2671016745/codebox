@@ -1,0 +1,48 @@
+appId: com.codebox.app
+productName: 码盒 CodeBox
+copyright: Copyright © 2026 码盒 CodeBox
+directories:
+  output: release
+  buildResources: build
+files:
+  - package.json
+  - main.js
+  - preload.js
+  - www/**/*
+# 打包进 asar，前端资源走 file:// 加载，离线可用
+asar: true
+
+win:
+  target:
+    - nsis
+    - portable
+  artifactName: ${productName}-${version}-win-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: 码盒 CodeBox
+  artifactName: ${productName}-${version}-setup.${ext}
+
+portable:
+  artifactName: ${productName}-${version}-portable.${ext}
+
+linux:
+  target:
+    - AppImage
+    - deb
+  category: Education
+  synopsis: 跨平台编程学习与在线 IDE
+  description: 打开就能学编程、写代码、编译运行。
+  maintainer: 2671016745@qq.com
+  artifactName: ${productName}-${version}-linux-${arch}.${ext}
+
+mac:
+  target:
+    - zip
+  category: public.app-category.education
+  artifactName: ${productName}-${version}-mac-${arch}.${ext}
+
+# 说明：macOS 未签名版本在其他机器上需要在 系统设置 → 隐私与安全性 里手动允许。

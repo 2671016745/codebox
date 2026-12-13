@@ -101,9 +101,12 @@ class SandboxError(RuntimeError):
     pass
 
 
-def _docker_base() -> list[str]:
+def _docker_base(name: str) -> list[str]:
     return [
         "docker", "run", "--rm",
+        # 每次执行一个可识别、可强制删除的容器名，超时后一定能清掉
+        "--name", name,
+        "--stop-timeout", "5",
         "--network", "none",
         "--read-only",
         "--cap-drop", "ALL",
@@ -117,8 +120,8 @@ def _docker_base() -> list[str]:
     ]
 
 
-def _run_container(cmd: list[str], src: Path, build: Path, timeout: int) -> dict:
-    docker = _docker_base() + [
+def _run_container(cmd: list[str], src: Path, build: Path, timeout: int, name: str) -> dict:
+    docker = _docker_base(name) + [
         "-v", f"{src}:/src:ro",
         "-v", f"{build}:/build",
         "-w", "/build",
@@ -137,6 +140,9 @@ def _run_container(cmd: list[str], src: Path, build: Path, timeout: int) -> dict
     except subprocess.TimeoutExpired as exc:
         out = (exc.stdout or b"")[:MAX_OUTPUT].decode("utf-8", "replace")
         err = (exc.stderr or b"")[:MAX_OUTPUT].decode("utf-8", "replace")
+        # 关键：docker run 客户端被杀并不会自动停掉容器，必须显式删除，
+        # 否则跑飞的程序会一直占用服务器。
+        subprocess.run(["docker", "rm", "-f", name], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30)
         return {
             "timedOut": True,
             "exitCode": 124,
@@ -183,7 +189,7 @@ def execute(language: str, code: str, stdin: str, mode: str) -> dict:
         if mode == "build":
             if not spec.get("compilable"):
                 raise SandboxError(f"{spec['label']} 是解释型语言，没有独立编译步骤。")
-            result.update(_run_container(spec["compile"], src, build, RUN_TIMEOUT))
+            result.update(_run_container(spec["compile"], src, build, RUN_TIMEOUT, f"cb-build-{token}"))
             artifact_name = spec.get("artifactName", "artifact")
             artifact_path = build / artifact_name
             if artifact_path.exists():
@@ -206,7 +212,7 @@ def execute(language: str, code: str, stdin: str, mode: str) -> dict:
 
         # run 模式：编译型语言先编译再运行
         if "compile" in spec:
-            compiled = _run_container(spec["compile"], src, build, RUN_TIMEOUT)
+            compiled = _run_container(spec["compile"], src, build, RUN_TIMEOUT, f"cb-build-{token}")
             if compiled["exitCode"] != 0:
                 result.update(compiled)
                 result["stage"] = "compile"
@@ -220,7 +226,7 @@ def execute(language: str, code: str, stdin: str, mode: str) -> dict:
         os.chmod(stdin_file, 0o644)
         # 用 shell 重定向把预置 stdin 喂给程序（input() / scanf 才能读到东西）。
         shell_command = " ".join(shlex.quote(part) for part in spec["run"]) + " < /build/.stdin"
-        run = _run_container(["sh", "-c", shell_command], src, build, RUN_TIMEOUT)
+        run = _run_container(["sh", "-c", shell_command], src, build, RUN_TIMEOUT, f"cb-run-{token}")
         # 把 stdin 通过容器内文件喂给程序（重定向 stdin）。
         result.update({k: v for k, v in run.items() if k not in {"stdout", "stderr"}})
         result["stdout"] = _truncate(run["stdout"])
@@ -293,12 +299,24 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
         self.send_header("Cache-Control", "no-store")
+        # 允许 Android / 桌面客户端内嵌的本地页面跨域调用编译 API
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
         if extra:
             for key, value in extra.items():
                 self.send_header(key, value)
         self.end_headers()
         if self.command != "HEAD":
             self.wfile.write(body)
+
+    def do_OPTIONS(self) -> None:  # noqa: N802
+        self.send_response(204)
+        self.send_header("Content-Length", "0")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Authorization, Content-Type")
+        self.end_headers()
 
     def _json(self, status: int, payload: dict) -> None:
         self._send(status, json.dumps(payload, ensure_ascii=False).encode("utf-8"), "application/json; charset=utf-8")

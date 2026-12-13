@@ -1,0 +1,24 @@
+{
+  "name": "codebox-desktop",
+  "version": "0.1.0",
+  "private": true,
+  "description": "码盒 CodeBox 桌面客户端（Windows / macOS / Linux）",
+  "homepage": "https://github.com/2671016745/codebox",
+  "license": "MIT",
+  "author": {
+    "name": "应急食品",
+    "email": "2671016745@qq.com"
+  },
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "icons": "node scripts/make-icons.mjs",
+    "dist": "electron-builder",
+    "dist:all": "electron-builder -mwl"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
+    "sharp": "^0.35.6"
+  }
+}
