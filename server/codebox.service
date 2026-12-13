@@ -1,0 +1,20 @@
+[Unit]
+Description=码盒 CodeBox 编译执行服务
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=simple
+WorkingDirectory=/www/codebox
+Environment=CODEBOX_TOKEN=__TOKEN__
+Environment=CODEBOX_DIST=/www/codebox/dist
+Environment=CODEBOX_WORK=/www/codebox/work
+Environment=CODEBOX_IMAGE=codebox-runner:local
+Environment=CODEBOX_PORT=8003
+Environment=CODEBOX_HOST=0.0.0.0
+ExecStart=/usr/bin/python3 /www/codebox/server/server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target

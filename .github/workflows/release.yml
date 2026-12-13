@@ -1,0 +1,35 @@
+name: 发行版构建
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+      - run: npm run build
+
+      - name: 打包前端产物
+        run: |
+          cd dist
+          zip -r ../codebox-web.zip .
+
+      - name: 发布 Release（仅在推送 tag 时）
+        if: github.event_name == 'push'
+        uses: softprops/action-gh-release@v2
+        with:
+          files: codebox-web.zip
+          generate_release_notes: true

@@ -1,0 +1,15 @@
+{
+  "name": "码盒 CodeBox",
+  "short_name": "码盒",
+  "description": "跨平台编程学习与在线 IDE：浏览器里写代码、编译运行、从零学编程。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d1117",
+  "theme_color": "#0d1117",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
